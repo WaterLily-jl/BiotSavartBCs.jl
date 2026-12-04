@@ -1,5 +1,5 @@
 # Extend Multi-level up/down indexing for CartesianRanges
-using Base: front,last
+front(I::CartesianIndex) = CartesianIndex(Base.front(Tuple(I))) # spatial part of a component index
 using WaterLily: up,down
 WaterLily.up(R::CartesianIndices) = first(up(first(R))):last(up(last(R)))
 WaterLily.down(R::CartesianIndices) = down(first(R)):down(last(R))
