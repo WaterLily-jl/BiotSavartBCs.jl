@@ -20,7 +20,7 @@ function pflowBC!(u)
     end
 end
 @inline function pflow!(u,Ii,i,N)
-    I,j = front(Ii),last(Ii)
+    I,j = front(Ii),last(Tuple(Ii))
     if j≠i
         u[Ii] = curl0(u,I,i,j,N,true); u[CIj(i,Ii,N[i])] = curl0(u,CIj(i,I,N[i]),i,j,N,false)
     elseif any(ntuple(k->k≠i && I.I[k]∈(1,N[k]),length(N)))
@@ -42,7 +42,7 @@ function biotBC!(r,u,U,ml,targets,flat_targets;fmm=true,perdir=(),symmetry=(),kw
     fix_resid!(r,u,targets[1])                                     # Fix u,r
 end
 @inline function _biotBC!(r,u,U,uᵥ,Ii)
-    I,i = front(Ii),last(Ii); lower = I.I[i]==1
+    I,i = front(Ii),last(Tuple(Ii)); lower = I.I[i]==1
     uₙ = U[i]+uᵥ[Ii]
     uI = lower ? Ii+δ(i,Ii) : Ii; uₙ⁰ = u[uI]; u[uI] = uₙ
     add!(r,I+(lower ? δ(i,I) : -δ(i,I)),(uₙ-uₙ⁰)*(lower ? -1 : 1))
@@ -57,7 +57,7 @@ update_resid!(r::AbstractArray{<:Atomic},u,U,uᵥ,targets) = @loop _biotBC!(r,u,
 update_resid!(r,u,U,uᵥ,targets) = for j ∈ 1:ndims(r)
     @loop _biotBC!(r,u,U,uᵥ,Ii,j) over Ii ∈ targets
 end
-@inline _biotBC!(r,u,U,uᵥ,Ii,j) = last(Ii)==j && _biotBC!(r,u,U,uᵥ,Ii)
+@inline _biotBC!(r,u,U,uᵥ,Ii,j) = last(Tuple(Ii))==j && _biotBC!(r,u,U,uᵥ,Ii)
 
 # Correct the global residual s.t. sum(r)=0
 fix_resid!(r::AbstractArray{<:Atomic},u,targets,fix=sum(r)/length(targets)) = @loop _fix_resid!(r,u,fix,Ii) over Ii ∈ targets
@@ -65,8 +65,8 @@ fix_resid!(r,u,targets,fix=sum(r)/length(targets)) = for j ∈ 1:ndims(r)
     @loop _fix_resid!(r,u,fix,Ii,j) over Ii ∈ targets
 end
 @inline function _fix_resid!(r,u,fix,Ii)
-    I,i = front(Ii),last(Ii); lower = I.I[i]==1
+    I,i = front(Ii),last(Tuple(Ii)); lower = I.I[i]==1
     u[I+ (lower ? δ(i,I) : zero(I)),i] += fix*(lower ? 1 : -1)
     add!(r,I+ (lower ? δ(i,I) : -δ(i,I)),-fix)
 end
-@inline _fix_resid!(r,u,fix,Ii,j) = last(Ii)==j && _fix_resid!(r,u,fix,Ii)
+@inline _fix_resid!(r,u,fix,Ii,j) = last(Tuple(Ii))==j && _fix_resid!(r,u,fix,Ii)

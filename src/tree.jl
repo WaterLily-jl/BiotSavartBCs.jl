@@ -1,6 +1,6 @@
 # Tree sum over sources at all levels
 Base.@propagate_inbounds @fastmath function tree(ml,Ti::CartesianIndex{Np1}) where Np1
-    i,T,N = last(Ti),front(Ti),Np1-1
+    i,T,N = last(Tuple(Ti)),front(Ti),Np1-1
     x = shifted(T,i)+SVector{N,Float32}(T.I)
 
     #Top level
