@@ -226,6 +226,45 @@ end
         @show sim.pois.ml.n
     end
 end
+using BiotSavartBCs: fmmBC!,near_targets,image,images,weighted,shifted,sources,tangential
+using WaterLily: size_u,δ
+using StaticArrays: SVector
+function direct(ω,Ti,sym=())
+    if !isempty(sym)
+        T′,sgn = image(Ti,size(ω),first(sym))
+        return direct(ω,Ti,Base.tail(sym))+sgn*direct(ω,T′,Base.tail(sym))
+    end
+    i,T = last(Ti),front(Ti); x = shifted(T,i)+SVector(Float32.(T.I))
+    sum(S->weighted(x-SVector(Float32.(S.I)),S,i,ω),sources(size_u(ω)[1]))
+end
+function Δ³err(u;sym=()) # Δ³ of the FMM error along the faces: no grid-locked stripes
+    ω = MLArray(zero(u)); tar = collect_targets(ω,sym); ftar = flatten_targets(tar); fill_ω!(ω,u)
+    fmmBC!(ω,tar,ftar,(),sym); e = zero(u); e[tar[1]] .= ω[1][tar[1]] .- direct.(Ref(ω[1]),tar[1],Ref(sym))
+    N,n = size_u(u)
+    [e[I+2δ(t,I)]-3e[I+δ(t,I)]+3e[I]-e[I-δ(t,I)] for I in tar[1] for t in 1:n if t≠last(I) && 3≤I.I[t]≤N[t]-3]
+end
+@testset "fmm.jl" begin
+    N = 66; u = Array{Float32}(undef,(N,N,2)); apply!(lamb_dipole(N),u)
+    @test maximum(abs,Δ³err(u)) < 0.005
+    N = 26; u = Array{Float32}(undef,(N,N,N,3)); apply!(hill_vortex(N),u)
+    for sym in ((),(-2,))
+        e = Δ³err(u;sym); @test √(sum(abs2,e)/length(e)) < 0.004
+    end
+    # image and periodic targets stay in bounds (checked on the host), and a partial refresh after ω changes in B equals a full one
+    for (dims,perdir,sym) in (((34,34,2),(),(2,)),((26,26,26,3),(),(-2,)),((26,26,26,3),(),(2,3)),((26,26,18,3),(3,),()))
+        u = rand(Float32,dims...); ω = MLArray(zero(u),perdir); depth = length(ω)
+        tar = collect_targets(ω,(sym...,perdir...,(-).(perdir)...)); ftar = flatten_targets(tar); own = map(t->similar(t,Float32),tar)
+        fill_ω!(ω,u,perdir); σ(l,T) = l<depth ? tangential(T,size_u(ω[l])[1]) : zero(front(T))
+        @test all(((l,T),)->isfinite(isempty(perdir) ? images(ω[l],T,sym,l,depth,σ(l,T)) : BiotSavartBCs.periodic(ω[l],T,l,depth,σ(l,T),perdir...)),ftar)
+        fmmBC!(ω,tar,ftar,perdir,sym;own)
+        N = size_u(u)[1]; B = CartesianIndices(ntuple(k->k==2 ? (N[k]-9:N[k]-6) : (N[k]÷3:N[k]÷3+3),length(N)))
+        ω[1][B,:] .+= 1; restrict!(ω,B)
+        fmmBC!(ω,tar,ftar,perdir,sym;own,idx=near_targets(B,ω,ftar,perdir)); part = ω[1][tar[1]]
+        ω₂ = MLArray(zero(u),perdir); ω₂[1] .= ω[1]; restrict!(ω₂); fmmBC!(ω₂,tar,ftar,perdir,sym)
+        @test maximum(abs,part.-ω₂[1][tar[1]]) < 1e-6
+    end
+end
+
 using BiotSavartBCs: transition_box
 @testset "transition_box" begin
     μ₀ = ones(Float32,18,18,34,3); μ₀[6:9,7:8,10:20,2] .= 0.5f0; μ₀[12,5,15,1] = 0.2f0; μ₀[3:4,3:4,3:4,:] .= 0
@@ -249,7 +288,7 @@ end
     @test maximum(abs,sim.flow.u[:,:,:,3]) < 1e-3
 end
 
-using BiotSavartBCs: induced,image,images
+using BiotSavartBCs: induced,image,images,mirror,tangential
 @testset "symmetry" begin
     # images mirror the target positions across the low (1.5) or high (N-½) face, and flip the normal component
     @test image(CartesianIndex(10,5,1),(10,12,2),-1) == (CartesianIndex(-6,5,1),-1) # normal: x=9.5 ↦ -6.5
@@ -260,15 +299,17 @@ using BiotSavartBCs: induced,image,images
     @test image(CartesianIndex(5,6,1,3),(10,12,14,3),3) == (CartesianIndex(5,6,26,3),-1)    # normal: z=1.5 ↦ 25.5
 
     # images matches a hand-written sum, including the image of the image
-    @inline function sym_yz(ω,T,args...)
+    @inline function sym_yz(ω,T,l,depth,σ)
         T₂,sgn₂ = image(T,size(ω),-2); T₃,sgn₃ = image(T,size(ω),-3); T₂₃,_ = image(T₃,size(ω),-2)
-        induced(ω,T,args...)+sgn₃*induced(ω,T₃,args...)+sgn₂*(induced(ω,T₂,args...)+sgn₃*induced(ω,T₂₃,args...))
+        σ₂,σ₃ = mirror(σ,2),mirror(σ,3); σ₂₃ = mirror(σ₃,2)
+        induced(ω,T,l,depth,σ)+sgn₃*induced(ω,T₃,l,depth,σ₃)+sgn₂*(induced(ω,T₂,l,depth,σ₂)+sgn₃*induced(ω,T₂₃,l,depth,σ₂₃))
     end
     N = 2+3*2^3
     u = Array{Float32}(undef,(N,N,N,3)); apply!(hill_vortex(N),u)
     ω = MLArray(zeros(Float32,N,N,N,3)); fill_ω!(ω,u)
     ftar = flatten_targets(collect_targets(ω,(-2,-3)))
-    @test all(((l,T),)->images(ω[l],T,(-2,-3),l,length(ω)) ≈ sym_yz(ω[l],T,l,length(ω)), ftar)
+    σ(l,T) = l<length(ω) ? tangential(T,size_u(ω[l])[1]) : zero(front(T))
+    @test all(((l,T),)->images(ω[l],T,(-2,-3),l,length(ω),σ(l,T)) ≈ sym_yz(ω[l],T,l,length(ω),σ(l,T)), ftar)
 
     # Half-domain circle with a symmetry plane on y=0 matches the full-domain circle
     D = 64; m = 2D
