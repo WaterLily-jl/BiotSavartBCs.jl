@@ -51,3 +51,8 @@ end
 step(I,j,N,Ij=I.I[j]) = (Ij % 2 == 1 ?    # positive step,
     Ij ÷ 2 == N[j]-2 ? zero(I) : δ(j,I) : # don't step...
     Ij ÷ 2 == 1      ? zero(I) : -δ(j,I)) # past either edge
+# Sum of the steps of target Ii (on a level of size N) in the directions tangential to its face
+function tangential(Ii,N)
+    I,i = front(Ii),last(Ii)
+    sum(ntuple(j->j==i ? zero(I) : step(I,j,1 .+ N .÷ 2),length(N)))
+end

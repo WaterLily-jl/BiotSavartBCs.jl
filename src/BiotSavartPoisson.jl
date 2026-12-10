@@ -37,7 +37,7 @@ end
 function near_targets(B,ω,ftar,perdir)
     depth = length(ω); isempty(B) && return similar(ftar,Int,0)
     boxes,domains = ntuple(l->coarsen(B,l),depth),map(a->inside(size_u(a)[1]),ω)
-    findall(((l,T),)->l==depth || !isempty(inR(remaining(front(T),domains[l],perdir...),boxes[l])),ftar)
+    findall(((l,T),)->l==depth || !isempty(inR(up(nearbox(front(T),tangential(T,size_u(ω[l])[1]),down(domains[l]),perdir...)),boxes[l])),ftar)
 end
 function transition_box(μ₀,perdir)
     R = CartesianIndices(μ₀); none = (front(last(R)),front(first(R)))
