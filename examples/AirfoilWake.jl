@@ -27,7 +27,7 @@ for (biot,St,n,m) in params
             push!(forces,[sim_time(sim),pres...,visc...])
         end
         println("tU/L=",round(sim_time(sim),digits=4),
-                ", Δt=",round(sim.flow.Δt[end],digits=3))
+                ", Δt=",round(sim.clock.Δt,digits=3))
         @inside sim.flow.σ[I] = WaterLily.curl(3,I,sim.flow.u)*sim.L/sim.U
         flood(sim.flow.σ[R]|>Array,clims=(-10,10))
     end
