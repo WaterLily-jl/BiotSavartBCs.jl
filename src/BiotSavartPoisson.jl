@@ -73,7 +73,7 @@ function WaterLily.mom_project!(a::AbstractFlow{N}, b::BiotSavartPoisson, w::Int
         r₁<r₁tol && r∞<tol && break
     end
     push!(b.ml.n,nᵖ)
-    @loop a.u[Ii] -= a.μ₀[Ii]*∂(last(Ii),front(Ii),a.p) over Ii ∈ inside_u(a.u)
+    @loop a.u[Ii] -= a.μ₀[Ii]*∂(last(Tuple(Ii)),front(Ii),a.p) over Ii ∈ inside_u(a.u)
     pflowBC!(a.u); perBC!(a.u,a.perdir); a.p ./= dt
 end
 # ω of u-μ₀∇p, which differs from ∇×u only in the body box

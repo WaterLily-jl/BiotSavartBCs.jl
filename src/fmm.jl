@@ -5,7 +5,7 @@ using StaticArrays
 
 # Velocity induced at a target by the sources at one level
 Base.@propagate_inbounds @fastmath function induced(ω,Ti::CartesianIndex{Np1},l,depth,d...) where Np1
-    i,T,N = last(Ti),front(Ti),Np1-1
+    i,T,N = last(Tuple(Ti)),front(Ti),Np1-1
     x = shifted(T,i)+SVector{N,Float32}(T.I)
     val = zero(eltype(ω))
     domain = inside(size_u(ω)[1])
@@ -41,7 +41,7 @@ Base.@propagate_inbounds @fastmath function periodic(ω,Ti,l,depth,d)
     L = size(ω,d)-2; Δ = L*δ(d,Ti)
     val = induced(ω,Ti-Δ,l,depth,d)+induced(ω,Ti,l,depth,d)+induced(ω,Ti+Δ,l,depth,d)
     l < depth && return val
-    i,T,e = last(Ti),front(Ti),SVector{3,Float32}(ntuple(k->k==d,3))
+    i,T,e = last(Tuple(Ti)),front(Ti),SVector{3,Float32}(ntuple(k->k==d,3))
     x = shifted(T,i)+SVector{3,Float32}(T.I)
     for S in inside(size_u(ω)[1])
         r = x-SVector{3,Float32}(S.I); ρ = r-r[d]*e; ρ² = ρ'*ρ

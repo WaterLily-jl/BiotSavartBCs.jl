@@ -27,7 +27,7 @@ restrict!(a,b,R=inside(size_u(a)[1])) = @loop a[Ii] = restrict(Ii,b) over Ii ∈
 @fastmath @inline function restrict(Ii::CartesianIndex,b)
     s = zero(eltype(b))
     for J ∈ up(front(Ii))
-     s += @inbounds(b[J,last(Ii)])
+     s += @inbounds(b[J,last(Tuple(Ii))])
     end; s
 end
 
@@ -37,13 +37,13 @@ project!(ml::Tuple,mltargets::Tuple) = for l ∈ reverse(1:lastindex(ml)-1)
 end
 project!(a,b,targets) = @loop a[Ii] += project(Ii,b) over Ii ∈ targets
 @fastmath function project(Ii::CartesianIndex{4},b)
-    I,i,N = front(Ii),last(Ii),size_u(b)[1]
+    I,i,N = front(Ii),last(Tuple(Ii)),size_u(b)[1]
     dj,dk = step(I,i%3+1,N),step(I,(i+1)%3+1,N)
     I,I2,I3,I4 = down(I) .+ (zero(I),dj,dk,dj+dk)
     0.015625f0@inbounds(9b[I,i]+3b[I2,i]+3b[I3,i]+b[I4,i])
 end
 @fastmath function project(Ii::CartesianIndex{3},b)
-    I,i,N = front(Ii),last(Ii),size_u(b)[1]
+    I,i,N = front(Ii),last(Tuple(Ii)),size_u(b)[1]
     d = step(I,i%2+1,N)
     I,I2 = down(I) .+ (zero(I),d)
     0.125f0@inbounds(3b[I,i]+b[I2,i])

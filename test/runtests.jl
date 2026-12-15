@@ -29,7 +29,7 @@ arrays = CUDA.functional() ? (Array,CuArray) : (Array,)
     @test length(tar2[3])+2*2*4 == length(tar[3])
 
     Ti = last(tar[2])
-    T,i = front(Ti),last(Ti)
+    T,i = front(Ti),last(Tuple(Ti))
     @test CartesianIndex(down(T),i)==last(tar[3])
 
     @loop ml[3][I] += 16 over I in tar[3]
@@ -50,7 +50,7 @@ arrays = CUDA.functional() ? (Array,CuArray) : (Array,)
     tar = collect_targets(ml)
     @test length(tar[1]) == 2length(tar[2]) == 4length(tar[3])
     Ti = last(tar[2])
-    T,i = front(Ti),last(Ti)
+    T,i = front(Ti),last(Tuple(Ti))
     @test CartesianIndex(down(T),i)==last(tar[3])
 
     @loop ml[3][I] += 4 over I in tar[3]
@@ -183,7 +183,7 @@ using BiotSavartBCs: slice
 end
 
 @testset "pflowBC! edges and corners" begin
-    isghost(Ii,N) = (I = front(Ii).I; c = last(Ii); any(k->I[k]==1 || (I[k]==N[k] && k≠c),eachindex(N)))
+    isghost(Ii,N) = (I = front(Ii).I; c = last(Tuple(Ii)); any(k->I[k]==1 || (I[k]==N[k] && k≠c),eachindex(N)))
     for N in ((10,12),(10,12,8))
         u = rand(Float32,N...,length(N)); u[filter(Ii->isghost(Ii,N),CartesianIndices(u))] .= NaN32
         pflowBC!(u)
@@ -275,7 +275,7 @@ using BiotSavartBCs: induced,image,images
     stats(sim) = (sim_step!(sim;remeasure=false); [maximum(sim.flow.u[:,:,1]),maximum(abs,sim.flow.u[:,:,2]),minimum(sim.flow.u[1,2:end-1,1])]) # corner ghosts are not set
     half(;kw...) = BiotSimulation((m,m÷2), (1,0), D; body=AutoBody((x,t)->√((x[1]-m/2)^2+x[2]^2)-D/2),ν=D/1e4,kw...)
     sim = half(symmetry=(-2,))
-    @test !any(Ti->Ti.I[2]==1 && last(Ti)==2, sim.pois.tar[1]) # symmetry plane has no Biot-Savart targets
+    @test !any(Ti->Ti.I[2]==1 && last(Tuple(Ti))==2, sim.pois.tar[1]) # symmetry plane has no Biot-Savart targets
     full = stats(BiotSimulation((m,m), (1,0), D; body=AutoBody((x,t)->√sum(abs2,x .- m/2)-D/2),ν=D/1e4))
     sym,nosym = stats(sim),stats(half(nonbiotfaces=(-2,)))
     @show full,sym,nosym
@@ -290,10 +290,10 @@ end
 using WaterLily: δ
 @testset "Dual numbers" begin
     # Targets with the same normal update distinct cells of r, targets with different normals share edge and corner cells
-    cell(Ii) = (I = front(Ii); i = last(Ii); I+(I.I[i]==1 ? 1 : -1)*δ(i,I))
+    cell(Ii) = (I = front(Ii); i = last(Tuple(Ii)); I+(I.I[i]==1 ? 1 : -1)*δ(i,I))
     for (dims,off) in (((18,34,2),()),((18,18,34,3),()),((18,18,34,3),(-1,-2)))
         t = first(collect_targets(MLArray(zeros(Float32,dims)),off))
-        @test !allunique(cell.(t)) && all(j->allunique(cell.(filter(Ii->last(Ii)==j,t))),1:length(dims)-1)
+        @test !allunique(cell.(t)) && all(j->allunique(cell.(filter(Ii->last(Tuple(Ii))==j,t))),1:length(dims)-1)
     end
 
     # biotBC! is linear in (u,U): the partials of a Dual run are the plain run of the perturbation
