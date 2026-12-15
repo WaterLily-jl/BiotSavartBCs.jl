@@ -58,7 +58,7 @@ function ω!(d,sim)
 end
 
 update(sim,t; geomonly = false) = while sim_time(sim) < t
-    geomonly && (push!(sim.flow.Δt,sim.flow.Δt[end]); continue)
+    geomonly && (sim.clock = WaterLily.tick(sim.clock, sim.clock.Δt); continue)
     sim_step!(sim;remeasure=true)
 end
 
@@ -101,7 +101,7 @@ function ave_slice!(sim,t,ω_ml,d; biotsavart = false)
     u_bar = zeros(N[1],N[2])
 
     # accumulate u
-    T₀ = length(sim.flow.Δt)
+    T₀ = sim.clock.it
     while sim_time(sim) < t
         sim_step!(sim;remeasure=true)
         copyto!(d,sim.flow.u[inside(sim.flow.p),1]) # copy to CPU
@@ -110,7 +110,7 @@ function ave_slice!(sim,t,ω_ml,d; biotsavart = false)
     end
 
     # average and return
-    u_bar ./= (length(sim.flow.Δt)-T₀)
+    u_bar ./= (sim.clock.it-T₀)
     return u_bar
 end
 u_bar = ave_slice!(sim,sim_time(sim)+6/√3/St,ω_ml,d;biotsavart)

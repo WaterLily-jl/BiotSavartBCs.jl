@@ -62,7 +62,7 @@ forces = []# empty list to store forces
     # tsave vti files
     save!(writer,sim);
     # print time
-    println("tU/L=",round(tᵢ,digits=4),", Δt=",round(sim.flow.Δt[end],digits=3))
+    println("tU/L=",round(tᵢ,digits=4),", Δt=",round(sim.clock.Δt,digits=3))
 end
 forces = reduce(vcat,forces')
 println("Done...")

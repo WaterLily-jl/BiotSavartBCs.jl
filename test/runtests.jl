@@ -208,7 +208,7 @@ end
         @show sim.pois.ml.n
         @test !isempty(sim.pois.ml.n) # iteration count recorded after step
     end
-    sim = circ(64;fmm=true); WaterLily.mom_project!(sim.flow,sim.pois,1,0;itmx=0)
+    sim = circ(64;fmm=true); WaterLily.mom_project!(sim.flow,sim.pois,1,0,sim.clock.Δt;itmx=0)
     @test sim.pois.ml.n == [0] # keyword reaches the V-cycle loop
     # concretely typed fields and Ref contents, so mom_step! and measure! dispatch statically
     @test all(isconcretetype,fieldtypes(typeof(sim.pois)))
