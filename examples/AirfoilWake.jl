@@ -23,7 +23,7 @@ for (biot,St,n,m) in params
     anim = @animate for tᵢ in range(0.,100.,step=0.1)
         while sim_time(sim) < tᵢ
             sim_step!(sim;remeasure=true)
-            pres,visc = WaterLily.pressure_force(sim),WaterLily.viscous_force(sim)
+            pres = WaterLily.pressure_force(sim); visc = WaterLily.total_force(sim)-pres
             push!(forces,[sim_time(sim),pres...,visc...])
         end
         println("tU/L=",round(sim_time(sim),digits=4),
