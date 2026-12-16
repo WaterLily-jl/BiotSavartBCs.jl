@@ -24,7 +24,20 @@ inR(x,R) = max(first(x),first(R)):min(last(x),last(R))
 
 # CartesianRange corresponding to close(T,R) on the next coarser level
 # note: These are the only remaining contributions missing from the FMM sum (unless we're at the bottom level)
-remaining(T,R,d...) = up(close(CartesianIndex(fld.(T.I .+ 2,2)),down(R),d...))
+remaining(T,R,d...) = up(close(coarse(T),down(R),d...))
+coarse(T) = CartesianIndex(fld.(T.I .+ 2,2)) # fld: image and periodic targets lie outside the domain
+
+# project! interpolates T from the coarse targets c+a, a ∈ {0,σⱼ}⊗{0,σₖ}, with weights ∏(¾ or ¼), and each one
+# excludes its own close box. So the near field weights a source by Σₐ αₐ[down(S) ∈ close(c+a)]: per direction ¾ only in
+# close(c), ¼ only in close(c+σ) and 1 in both, constant on the 3ⁿ sub-boxes of `segment` and zero outside `nearbox`.
+unclipped(T,R) = close(T)
+unclipped(T,R,d) = close(T,d,size(R,d))
+nearbox(T,σ,R,d...) = (B = unclipped(coarse(T),R,d...); inR(min(first(B),first(B)+σ):max(last(B),last(B)+σ),R)) # coarse R
+@inline function segment(lo,hi,s,m) # in direction k: lo:hi of close(c), s = σₖ, m = 1 (low end), 2 (overlap), 3 (high end)
+    m == 2 && return max(lo,lo+s):min(hi,hi+s),1f0
+    a,b = m == 1 ? (lo,lo+s) : (hi,hi+s)
+    min(a,b)+(m == 3):max(a,b)-(m == 1),((m == 1) == (s > 0) ? 0.75f0 : 0.25f0)
+end
 
 # Collect "targets" on the faces of a MLArray
 using Base.Iterators
